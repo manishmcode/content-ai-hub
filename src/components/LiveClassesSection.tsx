@@ -34,7 +34,7 @@ export const LiveClassesSection: React.FC = () => {
       mainIcon: <Users className="w-7 h-7 text-white stroke-[2.2]" />,
       gradient: 'from-[#00B67A] to-teal-400 shadow-emerald-500/35',
       title: 'Guided Learning and Instructor Support',
-      description: 'Build your understanding through guided explanations and instructor support where available. Use the learning opportunities provided to clarify concepts and explore topics in greater depth.',
+      description: 'Build your understanding with guided explanations and instructor support where available. Explore topics in depth and clarify concepts through learning opportunities.',
     },
     {
       id: 3,
@@ -136,10 +136,10 @@ export const LiveClassesSection: React.FC = () => {
               </div>
 
               <div>
-                <h2 className="text-xl sm:text-2xl lg:text-3xl font-black text-white tracking-tight leading-tight">
+                <h2 className="text-2xl font-black text-white tracking-tight leading-tight">
                   Keep Learning. Keep Creating. Keep Growing.
                 </h2>
-                <p className="text-xs text-slate-400 mt-1">
+                <p className="text-base text-slate-400 mt-1 leading-relaxed">
                   Explore available courses and live classes to strengthen your marketing knowledge, develop your content skills, and discover new opportunities for online growth.
                 </p>
               </div>
