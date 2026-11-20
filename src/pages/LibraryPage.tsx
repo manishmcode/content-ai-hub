@@ -284,6 +284,7 @@ export const LibraryPage: React.FC = () => {
                       onClick={() => {
                         setSelectedCategoryTitle(category.title);
                         setModuleSearch('');
+                        window.scrollTo({ top: 0, behavior: 'smooth' });
                       }}
                       className={`w-full flex items-center justify-between px-4 py-3 rounded-2xl text-left text-xs font-bold transition-all cursor-pointer ${
                         selectedCategory?.title === category.title
