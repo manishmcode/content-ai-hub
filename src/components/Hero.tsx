@@ -37,7 +37,7 @@ export const Hero: React.FC = () => {
 
             {/* Subtitle */}
             <p className="text-slate-300 text-base sm:text-lg leading-relaxed max-w-xl mx-auto lg:mx-0 font-normal">
-              Explore learning opportunities in digital marketing, content creation, social media, and online business growth. Discover strategies for building your online presence, reaching the right audience, and developing content that supports your goals.
+              Explore learning opportunities in digital marketing, content creation, social media, and online business growth through our English and German courses. Discover strategies for building your online presence, reaching the right audience, and developing content that supports your goals.
             </p>
 
             {/* Refined Action Buttons */}

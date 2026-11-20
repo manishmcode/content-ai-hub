@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { 
   ArrowRight, 
@@ -41,9 +41,68 @@ const courseBadgeLabels: Record<string, string> = {
   'Niche & Audience Strategy': 'Audience Strategy',
 };
 
+const germanHomepageCourses = [
+  {
+    title: 'LinkedIn-Content mit KI',
+    badge: 'LinkedIn-Wachstum',
+    gradient: 'from-sky-600 via-blue-600 to-indigo-700',
+    description: 'Lernen Sie, Ihr LinkedIn-Profil als Landingpage\nzu nutzen und Ihr Thema klar zu positionieren.\nSchreiben Sie starke Hooks und Beiträge mit KI,\ndie nach Ihnen klingen, planen Sie Inhalte\nin 15 Minuten am Tag und verwandeln Sie\nReichweite in echte Anfragen.',
+  },
+  {
+    title: 'SEO-Texte und Blogartikel mit KI',
+    badge: 'SEO & Blog',
+    gradient: 'from-emerald-600 via-green-600 to-lime-500',
+    description: 'Verstehen Sie, wie Menschen heute suchen,\nvon Google bis zu KI-Chatbots. Recherchieren Sie\nKeywords und Suchintention, schreiben Sie mit KI\nohne Einheitsbrei, stärken Sie E-E-A-T und\nmessen Sie Ihre Ergebnisse mit der\nGoogle Search Console.',
+  },
+  {
+    title: 'Kurzvideos mit KI - Reels, TikTok und Shorts',
+    badge: 'Kurzvideo',
+    gradient: 'from-slate-900 via-pink-600 to-cyan-500',
+    description: 'Fesseln Sie Zuschauer in den ersten drei\nSekunden, schreiben Sie Skripte mit KI in\nfünf Minuten und drehen Sie mit dem Smartphone.\nSchneiden und untertiteln Sie mit KI-Werkzeugen,\nnutzen Sie Trends und veröffentlichen Sie\nein Video auf drei Plattformen.',
+  },
+  {
+    title: 'KI-Bilder und Design für Social Media',
+    badge: 'KI-Design',
+    gradient: 'from-orange-500 via-rose-500 to-purple-600',
+    description: 'Entdecken Sie, was KI-Bildgeneratoren heute\nkönnen, und schreiben Sie bessere Bild-Prompts.\nEntwickeln Sie Ihren visuellen Stil, erstellen Sie\nGrafiken und Vorlagen, beachten Sie Bildrechte\nund Kennzeichnung und planen Sie einen Monat\nBildcontent in zwei Stunden.',
+  },
+  {
+    title: 'Podcast und YouTube mit KI',
+    badge: 'Podcast & Video',
+    gradient: 'from-indigo-900 via-blue-800 to-orange-500',
+    description: 'Entwickeln Sie Ihr Kanal-Konzept, finden Sie\nThemen mit KI und planen Sie Folgen, die\nZuhörer halten. Nehmen Sie auf, schneiden Sie\nmit KI, erstellen Sie Transkripte und Shownotes\nund machen Sie aus einer Folge\nzwanzig neue Inhalte.',
+  },
+];
+
+const COURSE_LANGUAGES = [{ value: 'de', label: 'German' }, { value: 'en', label: 'English' }] as const;
+type CourseLanguage = typeof COURSE_LANGUAGES[number]['value'];
+const LANGUAGE_FADE_MS = 250;
+
 export const Courses: React.FC<CoursesProps> = ({ onSelectCourse }) => {
   const [activeModalCourse, setActiveModalCourse] = useState<Course | null>(null);
+  const [language, setLanguage] = useState<CourseLanguage>(COURSE_LANGUAGES[0].value);
+  const [displayedLanguage, setDisplayedLanguage] = useState<CourseLanguage>(COURSE_LANGUAGES[0].value);
+  const fadeTimeout = useRef<number | undefined>(undefined);
   const filteredCourses = COURSES_DATA;
+  const isFading = language !== displayedLanguage;
+
+  useEffect(() => () => window.clearTimeout(fadeTimeout.current), []);
+
+  const changeLanguage = (nextLanguage: CourseLanguage) => {
+    if (nextLanguage === language) return;
+    setLanguage(nextLanguage);
+    window.clearTimeout(fadeTimeout.current);
+    fadeTimeout.current = window.setTimeout(() => setDisplayedLanguage(nextLanguage), LANGUAGE_FADE_MS);
+  };
+
+  const cards = displayedLanguage === 'de'
+    ? germanHomepageCourses
+    : homepageCourses.map((course, index) => ({
+      title: course.title,
+      badge: courseBadgeLabels[course.title],
+      gradient: filteredCourses[index].gradientBadge,
+      description: courseDescriptionUpdates[course.title] ?? course.description,
+    }));
 
   return (
     <section id="courses" className="py-24 md:py-32 bg-white relative overflow-hidden border-b border-slate-100">
@@ -69,27 +128,56 @@ export const Courses: React.FC<CoursesProps> = ({ onSelectCourse }) => {
           </h2>
 
           <p className="mt-4 text-slate-600 text-sm sm:text-base leading-relaxed max-w-2xl mx-auto">
-            Discover courses covering video marketing, faceless content, social commerce, Instagram marketing, creator monetisation, and niche research. Build your understanding of content strategy, audience engagement, and online growth through focused learning.
+            Discover English and German courses covering video marketing, faceless content, social commerce, Instagram marketing, creator monetisation, and niche research. Build your understanding of content strategy, audience engagement, and online growth through focused learning.
           </p>
+
+          {/* Course language switch */}
+          <div role="group" aria-label="Course language" className="mt-7 inline-flex items-center gap-1 p-1.5 rounded-full bg-white border border-slate-200 shadow-[0_8px_20px_rgba(15,23,42,0.06)]">
+            {COURSE_LANGUAGES.map((option) => {
+              const active = language === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => changeLanguage(option.value)}
+                  className={`px-5 py-2 rounded-full text-xs font-black uppercase tracking-wider transition-all duration-300 cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-500/20 ${
+                    active
+                      ? 'bg-[#00B67A] text-white shadow-md shadow-emerald-500/25'
+                      : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  {option.label} Courses
+                </button>
+              );
+            })}
+          </div>
 
         </div>
 
         {/* Course Cards Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-7 items-stretch">
-            {homepageCourses.map((course, index) => {
-              const sourceCourse = filteredCourses[index];
+        <div
+          aria-live="polite"
+          className={`grid grid-cols-1 md:grid-cols-4 lg:grid-cols-6 gap-7 items-stretch transition-all duration-[250ms] ease-out motion-reduce:transition-none ${
+            isFading ? 'opacity-0 translate-y-3' : 'opacity-100 translate-y-0'
+          }`}
+        >
+            {cards.map((course, index) => {
+              // With an odd card count, centre the last row (5 cards: 3 + 2 on desktop, 2 + 2 + 1 on tablet).
+              const centreClasses = cards.length % 3 === 2 && index === cards.length - 2 ? 'lg:col-start-2' : '';
+              const tabletCentre = cards.length % 2 === 1 && index === cards.length - 1 ? 'md:col-start-2 lg:col-start-auto' : '';
               return (
                 <div
                   key={course.title}
-                  className="rounded-[1.8rem] transition-all duration-300 flex flex-col justify-between bg-white border border-slate-200 shadow-[0_12px_30px_rgba(15,23,42,0.07)] group overflow-hidden"
+                  className={`md:col-span-2 ${centreClasses} ${tabletCentre} rounded-[1.8rem] transition-all duration-300 flex flex-col justify-between bg-white border border-slate-200 shadow-[0_12px_30px_rgba(15,23,42,0.07)] group overflow-hidden`}
                 >
                   {/* Gradient course-card header */}
-                  <div className={`h-[160px] p-5 bg-gradient-to-br ${sourceCourse.gradientBadge} text-white relative overflow-hidden`}>
+                  <div className={`h-[160px] p-5 bg-gradient-to-br ${course.gradient} text-white relative overflow-hidden`}>
                     <div className="absolute inset-0 bg-gradient-to-t from-black/20 via-transparent to-white/5" />
                     <div className="relative h-full flex flex-col">
                       <div className="flex items-center gap-2">
                         <span className="max-w-[42%] px-3 py-1 rounded-full bg-white/20 border border-white/35 text-[10px] font-black uppercase tracking-wide backdrop-blur-sm truncate">
-                          {courseBadgeLabels[course.title]}
+                          {course.badge}
                         </span>
                       </div>
 
@@ -103,7 +191,7 @@ export const Courses: React.FC<CoursesProps> = ({ onSelectCourse }) => {
                     {/* Content Section */}
                     <div className="p-6 pb-4">
                       <p className="whitespace-pre-line text-sm font-medium text-slate-600 leading-relaxed">
-                        {courseDescriptionUpdates[course.title] ?? course.description}
+                        {course.description}
                       </p>
 
                     </div>

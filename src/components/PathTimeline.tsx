@@ -16,7 +16,7 @@ const pathSteps: PathStep[] = [
     number: '01',
     title: 'Choose Your Course',
     subtitle: 'Browse the available learning paths',
-    description: 'Browse the available learning paths and select a course that matches your interests, current skills, and growth objectives.',
+    description: 'Browse the available learning paths and select an English & German course that matches your interests, current skills, and growth objectives.',
     gradient: 'from-emerald-500 via-teal-500 to-[#00B67A]',
     glowClass: 'shadow-[0_0_30px_rgba(0,182,122,0.45)] ring-4 ring-emerald-500/30',
     icon: <GraduationCap className="w-5 h-5 text-white" />,
@@ -55,7 +55,7 @@ export const PathTimeline: React.FC = () => {
             Start Your Learning Journey in <span className="text-[#00B67A]">Three Simple Steps</span>
           </h2>
           <p className="text-slate-600 text-sm sm:text-base mt-3 leading-relaxed">
-            Choose an area you want to develop, explore the available course materials, and apply your knowledge to your content and marketing goals.
+            Choose an area you want to develop, explore the available English & German course materials, and apply your knowledge to your content and marketing goals.
           </p>
         </div>
 

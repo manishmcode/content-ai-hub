@@ -40,7 +40,7 @@ export const Footer: React.FC = () => {
                 </h2>
 
                 <p className="text-white/90 text-sm sm:text-base max-w-xl mx-auto lg:mx-0 leading-relaxed font-medium">
-                  Build your knowledge of video marketing, social media, e-commerce, creator strategies, and audience research. Explore the available learning opportunities and take the next step towards developing your digital skills and online presence.
+                  Build your knowledge of video marketing, social media, e-commerce, creator strategies, and audience research through our English and German courses. Explore the available learning opportunities and take the next step towards developing your digital skills and online presence.
                 </p>
 
                 {/* Trust Badges */}
@@ -84,7 +84,7 @@ export const Footer: React.FC = () => {
             </Link>
 
             <p className="text-[14px] leading-relaxed text-slate-400 font-medium max-w-[310px] mb-8">
-              Content AI Hub offers courses and live classes in video marketing, faceless marketing, e-commerce, social media, and creator strategy.            </p>
+              Content AI Hub offers English and German courses and live classes in video marketing, faceless marketing, e-commerce, social media, and creator strategy.            </p>
 
             {/* Accepted Payment Methods */}
             <div className="space-y-2">

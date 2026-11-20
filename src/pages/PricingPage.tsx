@@ -110,7 +110,7 @@ export const PricingPage: React.FC = () => {
             </h1>
 
             <p className="text-slate-600 text-sm sm:text-base max-w-xl mx-auto leading-relaxed font-normal">
-              Simple monthly pricing with zero long-term lock-in. Instant access to courses and monthly live instructor sessions. Cancel anytime with one click.
+              Simple monthly pricing with zero long-term lock-in. Instant access to English and German courses and monthly live instructor sessions. Cancel anytime with one click.
             </p>
           </div>
 

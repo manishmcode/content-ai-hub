@@ -140,7 +140,7 @@ export const LiveClassesSection: React.FC = () => {
                   Keep Learning. Keep Creating. Keep Growing.
                 </h2>
                 <p className="text-base text-slate-400 mt-1 leading-relaxed">
-                  Explore available courses and live classes to strengthen your marketing knowledge, develop your content skills, and discover new opportunities for online growth.
+                  Explore available English & German courses and live classes to strengthen your marketing knowledge, develop your content skills, and discover new opportunities for online growth.
                 </p>
               </div>
             </div>

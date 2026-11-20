@@ -69,7 +69,7 @@ export const Features: React.FC = () => {
             </h2>
 
             <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-              Explore how AI marketing concepts, content strategies, and digital marketing techniques can support your online growth. Develop your understanding of content planning, audience engagement, and marketing performance to build a stronger digital presence and adapt to the evolving online landscape.
+              Explore how AI marketing concepts, content strategies, and digital marketing techniques can support your goals and strengthen your understanding of content planning, audience engagement, and marketing performance to build a stronger digital presence and adapt to the evolving online landscape through our English and German courses.
             </p>
 
             <div className="pt-2">

@@ -33,6 +33,8 @@ const formatLocalGmtOffset = (date: string) => {
 };
 
 const ALL_COURSES_TITLE = 'All Courses';
+const COURSE_LANGUAGES = [{ value: 'de', label: 'German' }, { value: 'en', label: 'English' }] as const;
+type CourseLanguage = typeof COURSE_LANGUAGES[number]['value'];
 
 export const LibraryPage: React.FC = () => {
   const { token, apiFetch } = useAuth();
@@ -41,6 +43,7 @@ export const LibraryPage: React.FC = () => {
   const [categories, setCategories] = useState<LibraryCategory[]>([]);
   const [classes, setClasses] = useState<LiveClass[]>([]);
   const [selectedCategoryTitle, setSelectedCategoryTitle] = useState(ALL_COURSES_TITLE);
+  const [language, setLanguage] = useState<CourseLanguage>(COURSE_LANGUAGES[0].value);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [activeVideo, setActiveVideo] = useState<{ card: LibraryCard; category: string } | null>(null);
@@ -51,9 +54,11 @@ export const LibraryPage: React.FC = () => {
       try {
         setLoading(true);
         setError('');
+        setCategories([]);
         const headers = { Authorization: `Bearer ${token}` };
+        const libraryUrl = `${API_ENDPOINTS.library}?${new URLSearchParams({ language }).toString()}`;
         const [libraryResponse, classesResponse] = await Promise.all([
-          apiFetch(API_ENDPOINTS.library, { headers, signal: controller.signal }).catch(() => null),
+          apiFetch(libraryUrl, { headers, signal: controller.signal }).catch(() => null),
           apiFetch(API_ENDPOINTS.classes, { headers, signal: controller.signal }).catch(() => null),
         ]);
         if (libraryResponse && libraryResponse.ok) {
@@ -77,7 +82,7 @@ export const LibraryPage: React.FC = () => {
     };
     if (token) void loadContent();
     return () => controller.abort();
-  }, [token, apiFetch]);
+  }, [token, apiFetch, language]);
 
   const allCoursesCategory = useMemo<LibraryCategory>(() => ({
     title: ALL_COURSES_TITLE,
@@ -193,6 +198,7 @@ export const LibraryPage: React.FC = () => {
           </div>
 
           {/* Tab Selector */}
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
           <div className="flex items-center gap-2 p-1.5 bg-slate-900 rounded-2xl border border-slate-800 shadow-md w-fit">
             <button
               type="button"
@@ -218,6 +224,29 @@ export const LibraryPage: React.FC = () => {
               <Radio className="w-4 h-4 text-emerald-400 animate-pulse" />
               <span>Live Classes</span>
             </button>
+          </div>
+          {activeTab === 'library' && (
+            <div role="group" aria-label="Course language" className="inline-flex w-fit rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+              {COURSE_LANGUAGES.map((option) => {
+                const active = language === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      if (active) return;
+                      setLanguage(option.value);
+                      setSelectedCategoryTitle(ALL_COURSES_TITLE);
+                    }}
+                    className={`rounded-lg px-3.5 py-1.5 text-[13px] font-semibold transition cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-emerald-500/20 ${active ? 'bg-slate-900 text-white' : 'text-slate-500 hover:text-slate-900'}`}
+                  >
+                    {option.label} courses
+                  </button>
+                );
+              })}
+            </div>
+          )}
           </div>
 
           {error && (
@@ -247,7 +276,7 @@ export const LibraryPage: React.FC = () => {
                     {categories.length} Courses
                   </span>
                 </div>
-                <div className="space-y-2 max-h-[620px] overflow-y-auto pr-1">
+                <div className="space-y-2">
                   {displayCategories.map((category) => (
                     <button
                       key={category.title}
