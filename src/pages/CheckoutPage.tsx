@@ -2,6 +2,7 @@ import React, { lazy, Suspense, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Lock, CheckCircle2, Clock, Shield } from 'lucide-react';
 import { API_ENDPOINTS } from '../config/api';
+import { PAYMENT_ENDPOINTS } from '../config/paymentApi';
 import { useAuth } from '../auth/AuthContext';
 import { PublicLayout } from '../components/layout/PublicLayout';
 
@@ -20,7 +21,7 @@ interface ApiResponse<T> {
   data?: T;
 }
 
-const CHECKOUT_ENABLED = false;
+const PENDING_PAYMENT_KEY = 'contentaihub_pending_payment_session';
 
 const formatPrice = (price: string, currency: string) =>
   new Intl.NumberFormat(undefined, {
@@ -39,11 +40,15 @@ const DEFAULT_PLANS: Plan[] = [
 const BillingLocationFields = lazy(() => import('../components/BillingLocationFields'));
 
 export const CheckoutPage: React.FC = () => {
-  const { token, getDashboard, apiFetch } = useAuth();
+  const { token, isAuthenticated, authenticate, getDashboard } = useAuth();
   const planId = Number(sessionStorage.getItem('contentaihub_checkout_plan_id')) || 2;
   const [plan, setPlan] = useState<Plan | null>(DEFAULT_PLANS.find(p => p.id === planId) || DEFAULT_PLANS[1]);
   const [submitting, setSubmitting] = useState(false);
+  const [isPlanLoading, setIsPlanLoading] = useState(true);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [pendingSessionToken, setPendingSessionToken] = useState(() => sessionStorage.getItem(PENDING_PAYMENT_KEY) || '');
+  const [paymentComplete, setPaymentComplete] = useState(false);
   
   const [form, setForm] = useState({
     email: '',
@@ -64,17 +69,18 @@ export const CheckoutPage: React.FC = () => {
     const controller = new AbortController();
     const loadCheckout = async () => {
       try {
+        setIsPlanLoading(true);
         const [plansResponse, dashboard] = await Promise.all([
-          fetch(API_ENDPOINTS.plans, { signal: controller.signal }).catch(() => null),
+          fetch(API_ENDPOINTS.plans, { signal: controller.signal }),
           token ? getDashboard().catch(() => null) : Promise.resolve(null),
         ]);
-        if (plansResponse && plansResponse.ok) {
-          const payload: ApiResponse<Plan[]> = await plansResponse.json();
-          const selectedPlan = payload.data?.find((item) => item.id === planId && item.is_active);
-          if (selectedPlan) {
-            setPlan(selectedPlan);
-          }
+        const payload: ApiResponse<Plan[]> = await plansResponse.json();
+        if (!plansResponse.ok || !payload.success || !Array.isArray(payload.data)) {
+          throw new Error(payload.message || 'Membership plans are currently unavailable.');
         }
+        const selectedPlan = payload.data.find((item) => item.id === planId && item.is_active);
+        if (!selectedPlan) throw new Error('This membership plan is unavailable. Choose another plan.');
+        setPlan(selectedPlan);
         if (dashboard) {
           setForm((prev) => ({
             ...prev,
@@ -90,6 +96,12 @@ export const CheckoutPage: React.FC = () => {
         }
       } catch (requestError) {
         if (requestError instanceof DOMException && requestError.name === 'AbortError') return;
+        if (!controller.signal.aborted) {
+          setPlan(null);
+          setError(requestError instanceof Error ? requestError.message : 'Membership plans are currently unavailable.');
+        }
+      } finally {
+        if (!controller.signal.aborted) setIsPlanLoading(false);
       }
     };
     void loadCheckout();
@@ -107,40 +119,135 @@ export const CheckoutPage: React.FC = () => {
 
   const submitCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!CHECKOUT_ENABLED) return;
     if (!plan) return;
 
-    if (!form.agree_terms) {
-      setError('Please agree to the Terms & Conditions and Privacy Policy to proceed.');
-      return;
+    if (!pendingSessionToken) {
+      if (!form.agree_terms) {
+        setError('Please agree to the Terms & Conditions and Privacy Policy to proceed.');
+        return;
+      }
+      if (!form.first_name.trim() || !form.last_name.trim() || !form.email.trim() || !form.phone.trim() ||
+          !form.address.trim() || !form.city.trim() || !form.postal_code.trim() || !form.country) {
+        setError('Complete all required contact and billing fields.');
+        return;
+      }
+      if (!isAuthenticated && form.password.length < 6) {
+        setError('Your password must contain at least 6 characters.');
+        return;
+      }
+      if (!/^[A-Z0-9]{15,34}$/.test(form.iban.replace(/\s+/g, '').toUpperCase())) {
+        setError('Enter a valid IBAN.');
+        return;
+      }
     }
 
     setSubmitting(true);
     setError('');
+    setNotice('');
+    let currentSessionToken = pendingSessionToken;
     try {
-      const response = await apiFetch(API_ENDPOINTS.createPaymentSession, {
-        method: 'POST',
-        headers: {
-          Authorization: token ? `Bearer ${token}` : '',
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          ...form,
-          country: form.country.toUpperCase(),
-          plan_id: plan.id,
-          plan_name: plan.name,
-          amount: Number(plan.price),
-        }),
-      });
-      const payload: ApiResponse<{ paymentUrl: string }> = await response.json();
-      if (!response.ok || !payload.success) {
-        throw new Error(payload.message || 'Unable to start secure payment.');
+      let accessToken = token;
+      if (!pendingSessionToken && !accessToken) {
+        const signupResponse = await fetch(API_ENDPOINTS.signup, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: `${form.first_name.trim()} ${form.last_name.trim()}`,
+            email: form.email.trim().toLowerCase(),
+            password: form.password,
+            user_meta: {
+              phone: form.phone.trim(), address: form.address.trim(), city: form.city.trim(),
+              postal_code: form.postal_code.trim(), country: form.country.toUpperCase(),
+            },
+          }),
+        });
+        const signupPayload = await signupResponse.json();
+        if (!signupResponse.ok || !signupPayload.success || !signupPayload.data?.token || !signupPayload.data?.user) {
+          throw new Error(signupPayload.message || 'Unable to create your account. If you already registered, sign in first.');
+        }
+        const signupToken = signupPayload.data.token as string;
+        accessToken = signupToken;
+        authenticate(signupToken, signupPayload.data.user);
       }
-      if (!payload.data?.paymentUrl) {
-        throw new Error('The payment service did not provide a checkout URL.');
+
+      const request = async (url: string, body: Record<string, unknown>) => {
+        if (!accessToken) throw new Error('Please sign in to complete checkout.');
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        });
+        const payload = await response.json();
+        if (!response.ok || !payload.success) {
+          const requestError = new Error(payload.message || 'Payment request failed.') as Error & { status?: number };
+          requestError.status = response.status;
+          throw requestError;
+        }
+        return payload.data;
+      };
+
+      let sessionToken = pendingSessionToken;
+      if (!sessionToken) {
+        const session = await request(PAYMENT_ENDPOINTS.createSession, {
+          plan_id: plan.id, plan_name: plan.name, amount: Number(plan.price),
+          first_name: form.first_name.trim(), last_name: form.last_name.trim(),
+          email: form.email.trim().toLowerCase(), country: form.country.toUpperCase(),
+          address: form.address.trim(), city: form.city.trim(),
+          postal_code: form.postal_code.trim(), phone: form.phone.trim(),
+        });
+        sessionToken = session.sessionToken;
+        if (!sessionToken) throw new Error('The payment provider did not create a payment session.');
+        currentSessionToken = sessionToken;
+
+        const iban = form.iban.replace(/\s+/g, '').toUpperCase();
+        const validation = await request(PAYMENT_ENDPOINTS.validateIban, { session_token: sessionToken, iban });
+        if (!validation.valid) throw new Error(validation.message || 'The payment provider could not validate this IBAN.');
+        const result = await request(PAYMENT_ENDPOINTS.submitPayment, {
+          session_token: sessionToken,
+          iban,
+          iban_holder_name: `${form.first_name.trim()} ${form.last_name.trim()}`,
+        });
+        if (result.subscriptionActive || String(result.status).toUpperCase() === 'COMPLETED') {
+          setPaymentComplete(true);
+          setNotice('Your subscription is active. Redirecting to your account…');
+          void getDashboard().catch(() => undefined);
+          window.setTimeout(() => { window.location.assign('/my-account/'); }, 8000);
+          return;
+        }
+        sessionStorage.setItem(PENDING_PAYMENT_KEY, sessionToken);
+        setPendingSessionToken(sessionToken);
+        const verification = await request(PAYMENT_ENDPOINTS.verifyPayment, { session_token: sessionToken });
+        if (verification.subscriptionActive || String(verification.status).toUpperCase() === 'COMPLETED') {
+          sessionStorage.removeItem(PENDING_PAYMENT_KEY);
+          setPendingSessionToken('');
+          setPaymentComplete(true);
+          setNotice('Your subscription is active. Redirecting to your account…');
+          void getDashboard().catch(() => undefined);
+          window.setTimeout(() => { window.location.assign('/my-account/'); }, 8000);
+          return;
+        }
+        setNotice(verification.message || result.message || 'Your payment is processing. Check its status again shortly.');
+        return;
       }
-      window.location.assign(payload.data.paymentUrl);
+
+      const result = await request(PAYMENT_ENDPOINTS.verifyPayment, { session_token: sessionToken });
+      if (result.subscriptionActive) {
+        sessionStorage.removeItem(PENDING_PAYMENT_KEY);
+        setPendingSessionToken('');
+        setPaymentComplete(true);
+        setNotice('Your subscription is active. Redirecting to your account…');
+        void getDashboard().catch(() => undefined);
+        window.setTimeout(() => { window.location.assign('/my-account/'); }, 8000);
+      } else {
+        setNotice(result.message || 'Your payment is still processing. Please check again shortly.');
+      }
     } catch (requestError) {
+      if (currentSessionToken && (requestError as Error & { status?: number }).status === 404) {
+        sessionStorage.removeItem(PENDING_PAYMENT_KEY);
+        setPendingSessionToken('');
+        setError('The saved payment session is no longer available. Review your details and submit the payment again.');
+        return;
+      }
       setError(requestError instanceof Error ? requestError.message : 'Unable to start secure payment.');
     } finally {
       setSubmitting(false);
@@ -241,6 +348,11 @@ export const CheckoutPage: React.FC = () => {
                     {error}
                   </div>
                 )}
+                {notice && (
+                  <div role="status" className={`rounded-2xl border p-4 text-xs font-semibold ${paymentComplete ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-amber-200 bg-amber-50 text-amber-800'}`}>
+                    {notice}
+                  </div>
+                )}
 
                 {/* Card 1: Your information */}
                 <div className="bg-white border border-slate-200/90 rounded-[28px] p-6 sm:p-8 shadow-sm space-y-5">
@@ -254,7 +366,7 @@ export const CheckoutPage: React.FC = () => {
                         EMAIL ADDRESS <span className="text-[#00B67A]">*</span>
                       </label>
                       <input
-                        required
+                        required={!pendingSessionToken}
                         type="email"
                         value={form.email}
                         onChange={updateField('email')}
@@ -269,7 +381,7 @@ export const CheckoutPage: React.FC = () => {
                           FIRST NAME <span className="text-[#00B67A]">*</span>
                         </label>
                         <input
-                          required
+                          required={!pendingSessionToken}
                           value={form.first_name}
                           onChange={updateField('first_name')}
                           placeholder="John"
@@ -281,7 +393,7 @@ export const CheckoutPage: React.FC = () => {
                           LAST NAME <span className="text-[#00B67A]">*</span>
                         </label>
                         <input
-                          required
+                          required={!pendingSessionToken}
                           value={form.last_name}
                           onChange={updateField('last_name')}
                           placeholder="Doe"
@@ -290,26 +402,26 @@ export const CheckoutPage: React.FC = () => {
                       </div>
                     </div>
 
-                    <div>
+                    {!isAuthenticated && <div>
                       <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 mb-1.5">
                         CREATE A PASSWORD <span className="text-[#00B67A]">*</span>
                       </label>
                       <input
-                        required
+                        required={!pendingSessionToken}
                         type="password"
                         value={form.password}
                         onChange={updateField('password')}
                         placeholder="Choose a secure password"
                         className="w-full rounded-2xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-[#00B67A] focus:ring-1 focus:ring-[#00B67A] transition font-medium"
                       />
-                    </div>
+                    </div>}
 
                     <div>
                       <label className="block text-[11px] font-black uppercase tracking-wider text-slate-700 mb-1.5">
                         PHONE NUMBER <span className="text-[#00B67A]">*</span>
                       </label>
                       <input
-                        required
+                        required={!pendingSessionToken}
                         value={form.phone}
                         onChange={updateField('phone')}
                         placeholder="Your phone number"
@@ -331,7 +443,7 @@ export const CheckoutPage: React.FC = () => {
                         STREET ADDRESS <span className="text-[#00B67A]">*</span>
                       </label>
                       <input
-                        required
+                        required={!pendingSessionToken}
                         value={form.address}
                         onChange={updateField('address')}
                         placeholder="Enter your street address"
@@ -343,6 +455,7 @@ export const CheckoutPage: React.FC = () => {
                       <BillingLocationFields
                         value={form}
                         onChange={location => setForm(prev => ({ ...prev, ...location }))}
+                        required={!pendingSessionToken}
                       />
                     </Suspense>
 
@@ -351,7 +464,7 @@ export const CheckoutPage: React.FC = () => {
                         POSTCODE / ZIP <span className="text-[#00B67A]">*</span>
                       </label>
                       <input
-                        required
+                        required={!pendingSessionToken}
                         value={form.postal_code}
                         onChange={updateField('postal_code')}
                         placeholder="Enter your postcode"
@@ -392,7 +505,7 @@ export const CheckoutPage: React.FC = () => {
                         IBAN <span className="text-[#00B67A]">*</span>
                       </label>
                       <input
-                        required
+                        required={!pendingSessionToken}
                         value={form.iban}
                         onChange={updateField('iban')}
                         placeholder="Enter your IBAN"
@@ -412,7 +525,7 @@ export const CheckoutPage: React.FC = () => {
                         type="checkbox"
                         checked={form.agree_terms}
                         onChange={updateField('agree_terms')}
-                        required
+                        required={!pendingSessionToken}
                         className="mt-0.5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                       />
                       <span>
@@ -431,10 +544,10 @@ export const CheckoutPage: React.FC = () => {
                   {/* Complete Order Button */}
                   <button
                     type="submit"
-                    disabled={!CHECKOUT_ENABLED || submitting}
+                    disabled={isPlanLoading || !plan || submitting || paymentComplete}
                     className="w-full py-4 rounded-full font-black text-xs uppercase tracking-wider bg-slate-900 hover:bg-slate-800 text-white shadow-lg active:scale-95 transition-all cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 flex items-center justify-center gap-2"
                   >
-                    <span>{submitting ? 'Processing secure order…' : 'Complete secure order'}</span>
+                    <span>{submitting ? 'Processing secure order…' : pendingSessionToken ? 'Check payment status' : 'Complete secure order'}</span>
                   </button>
 
                   {/* Reassurance Below Button */}
