@@ -88,7 +88,13 @@ export const MyAccountPage: React.FC = () => {
 
   const profileName = displayName || `${firstName} ${lastName}`.trim() || user?.name || 'Member';
   const primarySubscription = dashboard?.subscriptions[0];
-  const subscriptionStatus = primarySubscription?.status || dashboard?.user_meta?.subscription_status || 'No active plan';
+  // A chargeback from the payment provider is shown to members as "Paused".
+  const displayStatus = (status?: string | null) => {
+    if (!status) return status;
+    const normalized = String(status).toLowerCase().replace(/[\s_-]/g, '');
+    return normalized === 'chargeback' || normalized === 'chargedback' ? 'Paused' : status;
+  };
+  const subscriptionStatus = displayStatus(primarySubscription?.status || dashboard?.user_meta?.subscription_status) || 'No active plan';
   const formatAmount = (amount: number, currency = 'EUR') => new Intl.NumberFormat(undefined, {
     style: 'currency', currency, minimumFractionDigits: 0, maximumFractionDigits: 2,
   }).format(amount);
@@ -321,7 +327,7 @@ export const MyAccountPage: React.FC = () => {
                           </td>
                           <td className="py-4 px-4">
                             <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[#00B67A] text-[10px] font-black uppercase">
-                              {payment.status}
+                              {displayStatus(payment.status)}
                             </span>
                           </td>
                           <td className="py-4 px-4 font-black text-slate-900 text-right text-sm">
@@ -374,7 +380,7 @@ export const MyAccountPage: React.FC = () => {
                         <div className="p-4 flex items-center justify-between bg-slate-100/60">
                           <span className="text-slate-600 font-bold uppercase tracking-wider text-[11px]">Membership Status</span>
                           <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#00B67A] font-black uppercase text-[10px] border border-emerald-200">
-                            {primarySubscription.status || 'Not available'}
+                            {displayStatus(primarySubscription.status) || 'Not available'}
                           </span>
                         </div>
                         <div className="p-4 flex items-center justify-between">
@@ -387,7 +393,7 @@ export const MyAccountPage: React.FC = () => {
                         </div>
                         <div className="p-4 flex items-center justify-between">
                           <span className="text-slate-500 font-medium">Payment Channel</span>
-                          <span className="font-bold text-slate-900">{primarySubscription.payment_status || 'Not available'}</span>
+                          <span className="font-bold text-slate-900">{displayStatus(primarySubscription.payment_status) || 'Not available'}</span>
                         </div>
                       </div>
 
