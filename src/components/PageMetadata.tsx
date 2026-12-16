@@ -6,7 +6,7 @@ import structuredData from '../config/structured-data.json';
 
 type Metadata = { title: string; description: string; ogDescription?: string; imageAlt: string; robots?: string };
 const metadata = pages as Record<string, Metadata>;
-const imageUrl = `${site.origin}/logo.webp`;
+const imageUrl = `${site.origin}/contentaihub-logo.webp`;
 
 const setMeta = (selector: string, attribute: 'name' | 'property', key: string, content: string) => {
   let element = document.head.querySelector<HTMLMetaElement>(selector);

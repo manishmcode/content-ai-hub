@@ -7,7 +7,7 @@ const structuredData = require('../src/config/structured-data.json');
 const headings = require('../src/config/headings.json');
 const buildDir = path.resolve(__dirname, '../build');
 const escapeHtml = value => String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-const socialImage = `${site.origin}/logo.webp`;
+const socialImage = `${site.origin}/contentaihub-logo.webp`;
 
 for (const pagePath of site.pagePaths) {
   const html = fs.readFileSync(path.join(buildDir, pagePath.slice(1), 'index.html'), 'utf8');

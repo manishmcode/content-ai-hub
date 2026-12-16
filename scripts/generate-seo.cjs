@@ -9,7 +9,7 @@ const headings = require('../src/config/headings.json');
 // before JavaScript runs. Apache's DirectoryIndex serves these route folders.
 const buildDir = path.resolve(__dirname, '../build');
 const template = fs.readFileSync(path.join(buildDir, 'index.html'), 'utf8');
-const imageUrl = `${site.origin}/logo.webp`;
+const imageUrl = `${site.origin}/contentaihub-logo.webp`;
 const jsonLdTag = schema => `<script type="application/ld+json" data-content-aihub-schema="true">${JSON.stringify(schema).replace(/</g, '\\u003c')}</script>`;
 const pageSchema = pagePath => {
   const page = structuredData.pages[pagePath];

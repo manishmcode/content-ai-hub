@@ -8,8 +8,8 @@
     "logo": {
       "@type": "ImageObject",
       "@id": "https://contentaihub.net/#logo",
-      "url": "https://contentaihub.net/logo.webp",
-      "contentUrl": "https://contentaihub.net/logo.webp"
+      "url": "https://contentaihub.net/contentaihub-logo.webp",
+      "contentUrl": "https://contentaihub.net/contentaihub-logo.webp"
     },
     "email": "support@contentaihub.net",
     "address": {
